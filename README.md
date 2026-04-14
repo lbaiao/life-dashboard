@@ -76,6 +76,6 @@ Worker entry points inside the backend image:
 
 ## Notes
 
-- The LLM integration is isolated behind `AIService`; this implementation uses a deterministic parser fallback so the MVP works locally without network credentials.
+- The LLM integration is isolated behind `AIService`; it is now configured for Anthropic with `ANTHROPIC_MODEL=claude-haiku-4-5-20251001` and still includes a deterministic parser fallback so the MVP works locally without API credentials.
 - Push delivery is simulated in `notification_service.py` unless real FCM wiring is added.
 - SQLAlchemy metadata is currently initialized on startup for fast local setup; migrations are the next hardening step if this moves beyond MVP.

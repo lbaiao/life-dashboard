@@ -1,11 +1,61 @@
 import re
 
+from app.core.config import get_settings
 from app.models.models import Priority, TaskType
 from app.schemas.chat import ChatParseResult, ParsedGoal, ParsedTaskTemplate
 
+try:
+    from anthropic import Anthropic
+except ImportError:  # pragma: no cover
+    Anthropic = None
+
+
+PARSER_SYSTEM_PROMPT = """
+You are an intent parser for a productivity app.
+Return structured output only using the provided schema.
+Allowed intents:
+- create_goal
+- create_one_off_task
+- create_recurring_task
+- update_task_template
+- reschedule_task_instance
+- get_today_tasks
+- mark_task_complete
+- mark_task_skipped
+- unknown
+
+Prefer making reasonable structured assumptions over asking unnecessary clarifying questions.
+Do not include any text outside the structured response.
+""".strip()
+
 
 class AIService:
+    def __init__(self) -> None:
+        settings = get_settings()
+        self.model = settings.anthropic_model
+        self.client = Anthropic(api_key=settings.anthropic_api_key) if settings.anthropic_api_key and Anthropic else None
+
     def parse_message(self, message: str) -> ChatParseResult:
+        if self.client:
+            parsed = self._parse_with_anthropic(message)
+            if parsed:
+                return parsed
+        return self._parse_with_rules(message)
+
+    def _parse_with_anthropic(self, message: str) -> ChatParseResult | None:
+        try:
+            response = self.client.messages.parse(
+                model=self.model,
+                max_tokens=700,
+                system=PARSER_SYSTEM_PROMPT,
+                output_format=ChatParseResult,
+                messages=[{"role": "user", "content": message}],
+            )
+        except Exception:
+            return None
+        return response.parsed_output
+
+    def _parse_with_rules(self, message: str) -> ChatParseResult:
         lower = message.lower().strip()
         if "what do i need to do today" in lower or "today" == lower:
             return ChatParseResult(

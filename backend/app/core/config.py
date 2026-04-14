@@ -11,8 +11,8 @@ class Settings(BaseSettings):
     app_base_url: str = "http://localhost:5173"
     database_url: str = "sqlite:///./life_dashboard.db"
     redis_url: str = "redis://localhost:6379/0"
-    openai_api_key: str | None = None
-    openai_model: str = "gpt-4.1-mini"
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-haiku-4-5-20251001"
     fcm_project_id: str | None = None
     fcm_client_email: str | None = None
     fcm_private_key: str | None = None
