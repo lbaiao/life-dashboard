@@ -20,7 +20,7 @@ export function ChatScreen({ token }: { token: string | null }) {
     mutation.mutate(message);
   }
 
-  if (!token) return <section className="empty">Log in with the demo account to use chat.</section>;
+  if (!token) return <section className="empty">Sign in to use chat.</section>;
 
   return (
     <section className="stack">
@@ -35,6 +35,7 @@ export function ChatScreen({ token }: { token: string | null }) {
       </div>
       <form className="composer" onSubmit={onSubmit}>
         <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} />
+        {mutation.isError ? <p className="error-text">{(mutation.error as Error).message}</p> : null}
         <button className="primary" type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? "Sending…" : "Send"}
         </button>

@@ -24,7 +24,9 @@ body {
 }
 
 button,
-textarea {
+textarea,
+input,
+select {
   font: inherit;
 }
 
@@ -37,7 +39,7 @@ textarea {
 .hero {
   display: flex;
   justify-content: space-between;
-  align-items: end;
+  align-items: start;
   gap: 16px;
   margin-bottom: 20px;
 }
@@ -67,6 +69,15 @@ button {
   text-decoration: none;
 }
 
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .tabs a.active,
 .primary {
   background: var(--accent);
@@ -79,6 +90,10 @@ button {
   gap: 16px;
 }
 
+.compact-stack {
+  gap: 10px;
+}
+
 .card,
 .chat-bubble,
 .composer {
@@ -87,6 +102,67 @@ button {
   border: 1px solid var(--line);
   border-radius: 24px;
   padding: 18px;
+}
+
+.compact-card {
+  padding: 14px;
+}
+
+.auth-panel {
+  width: min(360px, 100%);
+}
+
+.session-panel {
+  min-width: 220px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field input,
+.field select,
+.field textarea {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--ink);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.grid-two {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.subpanel {
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.error-text {
+  margin: 0;
+  color: #9d2d22;
 }
 
 .actions {
@@ -130,5 +206,9 @@ button {
 
   .tabs {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .grid-two {
+    grid-template-columns: 1fr;
   }
 }

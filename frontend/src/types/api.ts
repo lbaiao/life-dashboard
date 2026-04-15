@@ -3,6 +3,34 @@ export type Goal = {
   title: string;
   description: string | null;
   status: "active" | "paused" | "completed";
+  created_at: string;
+};
+
+export type User = {
+  id: string;
+  email: string;
+  timezone: string;
+  created_at: string;
+};
+
+export type AuthResponse = {
+  user: User;
+  auth_token: string;
+};
+
+export type TaskTemplate = {
+  id: string;
+  title: string;
+  description: string | null;
+  goal_id: string | null;
+  task_type: "one_off" | "recurring";
+  recurrence_rule_json: Record<string, unknown> | null;
+  preferred_time_windows_json: string[] | null;
+  estimated_duration_minutes: number | null;
+  priority: "low" | "medium" | "high";
+  active: boolean;
+  created_source: "chat" | "manual";
+  created_at: string;
 };
 
 export type Reminder = {

@@ -44,6 +44,17 @@ services:
       - backend_venv:/app/.venv
     ports:
       - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,9 +75,7 @@ services:
       - ./backend/alembic.ini:/app/alembic.ini
       - backend_venv:/app/.venv
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
+      backend:
         condition: service_healthy
 
   worker:
@@ -83,9 +92,7 @@ services:
       - ./backend/alembic.ini:/app/alembic.ini
       - backend_venv:/app/.venv
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
+      backend:
         condition: service_healthy
 
   frontend:
