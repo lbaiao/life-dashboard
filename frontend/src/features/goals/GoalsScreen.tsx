@@ -317,6 +317,175 @@ function TemplateListItem({
   );
 }
 
+function GoalStatusActions({
+  goal,
+  onChangeStatus,
+  disabled,
+}: {
+  goal: Goal;
+  onChangeStatus: (status: GoalStatus) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="actions">
+      {goal.status !== "active" ? (
+        <button onClick={() => onChangeStatus("active")} disabled={disabled}>
+          Mark Active
+        </button>
+      ) : null}
+      {goal.status !== "paused" ? (
+        <button onClick={() => onChangeStatus("paused")} disabled={disabled}>
+          Pause Goal
+        </button>
+      ) : null}
+      {goal.status !== "completed" ? (
+        <button onClick={() => onChangeStatus("completed")} disabled={disabled}>
+          Complete Goal
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function GoalSection({
+  title,
+  description,
+  goals,
+  templatesByGoalId,
+  allGoals,
+  editingGoalId,
+  editingTemplateId,
+  setEditingGoalId,
+  setEditingTemplateId,
+  updateGoalMutation,
+  updateTemplateMutation,
+  toggleTemplateMutation,
+}: {
+  title: string;
+  description: string;
+  goals: Goal[];
+  templatesByGoalId: Map<string, TaskTemplate[]>;
+  allGoals: Goal[];
+  editingGoalId: string | null;
+  editingTemplateId: string | null;
+  setEditingGoalId: (goalId: string | null) => void;
+  setEditingTemplateId: (templateId: string | null) => void;
+  updateGoalMutation: ReturnType<typeof useMutation<Goal, Error, { goalId: string; form: GoalFormState }>>;
+  updateTemplateMutation: ReturnType<typeof useMutation<TaskTemplate, Error, { templateId: string; form: TemplateFormState }>>;
+  toggleTemplateMutation: ReturnType<typeof useMutation<TaskTemplate, Error, { templateId: string; active: boolean }>>;
+}) {
+  return (
+    <section className="stack">
+      <div className="section-heading">
+        <div>
+          <h2>{title}</h2>
+          <p className="empty">{description}</p>
+        </div>
+        <div className="summary-pill">{goals.length} goal{goals.length === 1 ? "" : "s"}</div>
+      </div>
+      {goals.length === 0 ? <article className="card empty-state-card"><p className="empty">Nothing in this section yet.</p></article> : null}
+      {goals.map((goal) => {
+        const linkedTemplates = templatesByGoalId.get(goal.id) ?? [];
+        const activeLinkedTemplates = linkedTemplates.filter((template) => template.active);
+        const pausedLinkedTemplates = linkedTemplates.filter((template) => !template.active);
+        const isEditing = editingGoalId === goal.id;
+        return (
+          <article key={goal.id} className="card goal-card">
+            {isEditing ? (
+              <>
+                <GoalEditor
+                  initialValue={{ title: goal.title, description: goal.description ?? "", status: goal.status }}
+                  submitLabel="Save Goal"
+                  onSubmit={(form) => updateGoalMutation.mutate({ goalId: goal.id, form })}
+                  isPending={updateGoalMutation.isPending}
+                />
+                <div className="actions">
+                  <button onClick={() => setEditingGoalId(null)}>Cancel</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="goal-header">
+                  <div>
+                    <p className="meta">{goal.status}</p>
+                    <h3>{goal.title}</h3>
+                  </div>
+                  <div className="goal-summary">
+                    <div className="summary-pill">{linkedTemplates.length} template{linkedTemplates.length === 1 ? "" : "s"}</div>
+                    <div className="summary-pill subtle-pill">{activeLinkedTemplates.length} active</div>
+                  </div>
+                </div>
+                {goal.description ? <p>{goal.description}</p> : <p className="empty">No description yet.</p>}
+                <div className="actions">
+                  <button onClick={() => setEditingGoalId(goal.id)}>Edit Goal</button>
+                </div>
+                <GoalStatusActions
+                  goal={goal}
+                  onChangeStatus={(status) =>
+                    updateGoalMutation.mutate({
+                      goalId: goal.id,
+                      form: {
+                        title: goal.title,
+                        description: goal.description ?? "",
+                        status,
+                      },
+                    })
+                  }
+                  disabled={updateGoalMutation.isPending}
+                />
+              </>
+            )}
+            <div className="goal-linked-panel">
+              <div className="section-heading">
+                <div>
+                  <p className="meta">Linked Templates</p>
+                  <p className="empty">Shows the recurring or one-off work attached to this goal.</p>
+                </div>
+              </div>
+              {linkedTemplates.length === 0 ? <p className="empty">No templates linked to this goal yet.</p> : null}
+              <div className="linked-template-summary">
+                {activeLinkedTemplates.length > 0 ? (
+                  <span className="summary-pill">{activeLinkedTemplates.length} active templates</span>
+                ) : null}
+                {pausedLinkedTemplates.length > 0 ? (
+                  <span className="summary-pill subtle-pill">{pausedLinkedTemplates.length} paused templates</span>
+                ) : null}
+              </div>
+              {linkedTemplates.map((template) => (
+                <div key={template.id}>
+                  {editingTemplateId === template.id ? (
+                    <>
+                      <TemplateEditor
+                        goals={allGoals}
+                        initialValue={templateToForm(template)}
+                        submitLabel="Save Template"
+                        onSubmit={(form) => updateTemplateMutation.mutate({ templateId: template.id, form })}
+                        isPending={updateTemplateMutation.isPending}
+                        canEditType={false}
+                      />
+                      <div className="actions">
+                        <button onClick={() => setEditingTemplateId(null)}>Cancel</button>
+                      </div>
+                    </>
+                  ) : (
+                    <TemplateListItem
+                      template={template}
+                      linkedGoalTitle={goal.title}
+                      onEdit={() => setEditingTemplateId(template.id)}
+                      onToggleActive={() => toggleTemplateMutation.mutate({ templateId: template.id, active: template.active })}
+                      isPending={toggleTemplateMutation.isPending || updateTemplateMutation.isPending}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
 export function GoalsScreen({ token }: Props) {
   const queryClient = useQueryClient();
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
@@ -417,6 +586,8 @@ export function GoalsScreen({ token }: Props) {
     () => templates.filter((template) => !template.goal_id),
     [templates],
   );
+  const activeGoals = useMemo(() => goals.filter((goal) => goal.status === "active"), [goals]);
+  const inactiveGoals = useMemo(() => goals.filter((goal) => goal.status !== "active"), [goals]);
 
   if (!token) return <section className="empty">Sign in to manage goals and templates.</section>;
   if (goalsQuery.isLoading || templatesQuery.isLoading) return <section className="empty">Loading goals and templates…</section>;
@@ -435,74 +606,41 @@ export function GoalsScreen({ token }: Props) {
         <TemplateEditor goals={goals} initialValue={emptyTemplateForm} submitLabel="Create Template" onSubmit={(form) => createTemplateMutation.mutate(form)} isPending={createTemplateMutation.isPending} />
       </article>
 
-      <div className="stack">
-        <h2>Goals</h2>
-        {goals.length === 0 ? <p className="empty">No goals yet. Create one above.</p> : null}
-        {goals.map((goal) => {
-          const linkedTemplates = templatesByGoalId.get(goal.id) ?? [];
-          const isEditing = editingGoalId === goal.id;
-          return (
-            <article key={goal.id} className="card">
-              {isEditing ? (
-                <>
-                  <GoalEditor
-                    initialValue={{ title: goal.title, description: goal.description ?? "", status: goal.status }}
-                    submitLabel="Save Goal"
-                    onSubmit={(form) => updateGoalMutation.mutate({ goalId: goal.id, form })}
-                    isPending={updateGoalMutation.isPending}
-                  />
-                  <div className="actions">
-                    <button onClick={() => setEditingGoalId(null)}>Cancel</button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="meta">{goal.status}</p>
-                  <h3>{goal.title}</h3>
-                  {goal.description ? <p>{goal.description}</p> : null}
-                  <div className="actions">
-                    <button onClick={() => setEditingGoalId(goal.id)}>Edit Goal</button>
-                  </div>
-                </>
-              )}
-              <div className="stack compact-stack">
-                <p className="meta">Linked Templates</p>
-                {linkedTemplates.length === 0 ? <p className="empty">No templates linked to this goal yet.</p> : null}
-                {linkedTemplates.map((template) => (
-                  <div key={template.id}>
-                    {editingTemplateId === template.id ? (
-                      <>
-                        <TemplateEditor
-                          goals={goals}
-                          initialValue={templateToForm(template)}
-                          submitLabel="Save Template"
-                          onSubmit={(form) => updateTemplateMutation.mutate({ templateId: template.id, form })}
-                          isPending={updateTemplateMutation.isPending}
-                          canEditType={false}
-                        />
-                        <div className="actions">
-                          <button onClick={() => setEditingTemplateId(null)}>Cancel</button>
-                        </div>
-                      </>
-                    ) : (
-                      <TemplateListItem
-                        template={template}
-                        linkedGoalTitle={goal.title}
-                        onEdit={() => setEditingTemplateId(template.id)}
-                        onToggleActive={() => toggleTemplateMutation.mutate({ templateId: template.id, active: template.active })}
-                        isPending={toggleTemplateMutation.isPending || updateTemplateMutation.isPending}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            </article>
-          );
-        })}
-      </div>
+      {goals.length === 0 ? <article className="card empty-state-card"><p className="empty">No goals yet. Create one above to start grouping your templates into outcomes.</p></article> : null}
+
+      <GoalSection
+        title="Active Goals"
+        description="Current goals with the work linked to them."
+        goals={activeGoals}
+        templatesByGoalId={templatesByGoalId}
+        allGoals={goals}
+        editingGoalId={editingGoalId}
+        editingTemplateId={editingTemplateId}
+        setEditingGoalId={setEditingGoalId}
+        setEditingTemplateId={setEditingTemplateId}
+        updateGoalMutation={updateGoalMutation}
+        updateTemplateMutation={updateTemplateMutation}
+        toggleTemplateMutation={toggleTemplateMutation}
+      />
+
+      <GoalSection
+        title="Paused And Completed"
+        description="Goals that are not currently active, kept visible for context and reactivation."
+        goals={inactiveGoals}
+        templatesByGoalId={templatesByGoalId}
+        allGoals={goals}
+        editingGoalId={editingGoalId}
+        editingTemplateId={editingTemplateId}
+        setEditingGoalId={setEditingGoalId}
+        setEditingTemplateId={setEditingTemplateId}
+        updateGoalMutation={updateGoalMutation}
+        updateTemplateMutation={updateTemplateMutation}
+        toggleTemplateMutation={toggleTemplateMutation}
+      />
 
       <article className="card">
         <h2>Standalone Templates</h2>
+        <p className="empty">Templates without a linked goal stay visible here so they do not get lost.</p>
         {standaloneTemplates.length === 0 ? <p className="empty">Every template is currently linked to a goal.</p> : null}
         {standaloneTemplates.map((template) => (
           <div key={template.id}>
