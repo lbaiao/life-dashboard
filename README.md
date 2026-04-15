@@ -28,9 +28,8 @@ The Compose stack includes:
 
 - `backend`
 - `frontend`
-- `worker-planner`
-- `worker-dispatcher`
-- `worker-cleanup`
+- `scheduler`
+- `worker`
 - `postgres`
 - `redis`
 
@@ -92,18 +91,23 @@ Frontend env for Firebase web push:
 - `POST /devices/register-push-token`
 - `GET/PATCH /notification-preferences`
 
-Worker entry points inside the backend image:
+Worker process entry points inside the backend image:
 
-- `uv run python -m app.workers.daily_planner`
-- `uv run python -m app.workers.reminder_dispatcher`
-- `uv run python -m app.workers.reminder_cleanup`
+- `uv run python -m app.workers.run_scheduler`
+- `uv run python -m app.workers.run_worker`
+
+Job callables scheduled through Redis/RQ:
+
+- `app.workers.jobs.run_daily_planner_job`
+- `app.workers.jobs.run_reminder_dispatcher_job`
+- `app.workers.jobs.run_reminder_cleanup_job`
 
 ## Database Migrations
 
 - Alembic config lives in `backend/alembic.ini`
 - Migration scripts live in `backend/migrations/versions/`
 - The backend container applies `alembic upgrade head` before starting the API
-- Worker containers also apply migrations before starting their loops
+- Scheduler and worker containers also apply migrations before starting
 
 ## Notes
 
@@ -112,6 +116,7 @@ Worker entry points inside the backend image:
 - The database schema is managed through Alembic migrations rather than runtime `create_all()`.
 - Mobile delivery decision: ship as a PWA first, then evaluate a move to Capacitor for stronger mobile packaging and push support.
 - The frontend now includes Firebase web-push wiring for the PWA path: service worker registration, permission request, token retrieval, and backend token registration. Real push still requires valid Firebase web config, a VAPID key, and HTTPS in deployed environments.
+- Worker architecture now uses Redis-backed RQ services: a dedicated `scheduler` process registers recurring jobs and a dedicated `worker` process executes queued jobs from Redis.
 
 ## FCM Backend Configuration
 

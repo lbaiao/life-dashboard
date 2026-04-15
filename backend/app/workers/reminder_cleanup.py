@@ -1,10 +1,4 @@
-from app.db.session import SessionLocal
-from app.services.scheduling_service import cleanup_reminders
-
-
-def run() -> int:
-    with SessionLocal() as db:
-        return cleanup_reminders(db)
+from app.workers.jobs import run_reminder_cleanup_job as run
 
 
 if __name__ == "__main__":

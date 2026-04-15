@@ -35,7 +35,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: dev-secret-change-me
       APP_BASE_URL: http://localhost:5173
-    command: ["sh", "-c", "uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    command: ["uv", "run", "python", "-m", "app.bootstrap.run_api"]
     volumes:
       - ./backend/app:/app/app
       - ./backend/migrations:/app/migrations
@@ -50,14 +50,14 @@ services:
       redis:
         condition: service_healthy
 
-  worker-planner:
+  scheduler:
     build:
       context: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/life_dashboard
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: dev-secret-change-me
-    command: ["sh", "-c", "uv run alembic upgrade head && while true; do uv run python -m app.workers.daily_planner; sleep 86400; done"]
+    command: ["uv", "run", "python", "-m", "app.workers.run_scheduler"]
     volumes:
       - ./backend/app:/app/app
       - ./backend/migrations:/app/migrations
@@ -69,33 +69,14 @@ services:
       redis:
         condition: service_healthy
 
-  worker-dispatcher:
+  worker:
     build:
       context: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/life_dashboard
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: dev-secret-change-me
-    command: ["sh", "-c", "uv run alembic upgrade head && while true; do uv run python -m app.workers.reminder_dispatcher; sleep 60; done"]
-    volumes:
-      - ./backend/app:/app/app
-      - ./backend/migrations:/app/migrations
-      - ./backend/alembic.ini:/app/alembic.ini
-      - backend_venv:/app/.venv
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  worker-cleanup:
-    build:
-      context: ./backend
-    environment:
-      DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/life_dashboard
-      REDIS_URL: redis://redis:6379/0
-      JWT_SECRET: dev-secret-change-me
-    command: ["sh", "-c", "uv run alembic upgrade head && while true; do uv run python -m app.workers.reminder_cleanup; sleep 900; done"]
+    command: ["uv", "run", "python", "-m", "app.workers.run_worker"]
     volumes:
       - ./backend/app:/app/app
       - ./backend/migrations:/app/migrations
