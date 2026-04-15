@@ -1,12 +1,13 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.api.routes import auth, chat, goals, notifications, task_templates, tasks
 from app.core.config import get_settings
 from app.services.seed_service import seed_demo_data
+from app.workers.bootstrap import verify_required_tables
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -33,6 +34,10 @@ def startup() -> None:
 
 @app.get("/health")
 def health() -> dict:
+    try:
+        verify_required_tables(settings.database_url)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"status": "ok"}
 
 

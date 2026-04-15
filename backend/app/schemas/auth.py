@@ -10,3 +10,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+
+class UserUpdateRequest(BaseModel):
+    timezone: str

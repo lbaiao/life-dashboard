@@ -4,9 +4,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.models import User
-from app.schemas.auth import LoginRequest, RegisterRequest
+from app.schemas.auth import LoginRequest, RegisterRequest, UserUpdateRequest
 from app.schemas.common import UserAuthResponse, UserRead
-from app.services.auth_service import login_user, register_user
+from app.services.auth_service import login_user, register_user, update_user_profile
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -26,3 +26,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> UserAuthRespo
 @router.get("/me", response_model=UserRead)
 def me(user: User = Depends(get_current_user)) -> UserRead:
     return UserRead.model_validate(user)
+
+
+@router.patch("/me", response_model=UserRead)
+def patch_me(payload: UserUpdateRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> UserRead:
+    return UserRead.model_validate(update_user_profile(db, user, payload))

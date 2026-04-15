@@ -135,6 +135,18 @@ button:disabled {
   resize: vertical;
 }
 
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
 .grid-two {
   display: grid;
   gap: 12px;
@@ -210,5 +222,9 @@ button:disabled {
 
   .grid-two {
     grid-template-columns: 1fr;
+  }
+
+  .toggle-row {
+    align-items: start;
   }
 }
