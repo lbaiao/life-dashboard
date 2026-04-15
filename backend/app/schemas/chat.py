@@ -1,6 +1,20 @@
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.models import Priority, TaskType
+
+AllowedIntent = Literal[
+    "create_goal",
+    "create_one_off_task",
+    "create_recurring_task",
+    "update_task_template",
+    "reschedule_task_instance",
+    "get_today_tasks",
+    "mark_task_complete",
+    "mark_task_skipped",
+    "unknown",
+]
 
 
 class ParsedGoal(BaseModel):
@@ -9,22 +23,24 @@ class ParsedGoal(BaseModel):
 
 
 class ParsedTaskTemplate(BaseModel):
-    title: str
+    title: str | None = None
     description: str | None = None
-    task_type: TaskType
+    task_type: TaskType | None = None
     recurrence_rule: dict | None = None
     preferred_time_windows: list[str] | None = None
     estimated_duration_minutes: int | None = None
-    priority: Priority = Priority.medium
+    priority: Priority | None = None
+    active: bool | None = None
 
 
 class ParsedTaskInstance(BaseModel):
-    title: str
+    title: str | None = None
+    description: str | None = None
     scheduled_for: str | None = None
 
 
 class ChatParseResult(BaseModel):
-    intent: str
+    intent: AllowedIntent
     goal: ParsedGoal | None = None
     task_template: ParsedTaskTemplate | None = None
     task_instance: ParsedTaskInstance | None = None
@@ -32,6 +48,12 @@ class ChatParseResult(BaseModel):
     assistant_confirmation: str = Field(default="")
     needs_clarification: bool = False
     clarification_question: str | None = None
+
+    @model_validator(mode="after")
+    def validate_consistency(self) -> "ChatParseResult":
+        if self.needs_clarification and not self.clarification_question:
+            raise ValueError("clarification_question is required when needs_clarification is true")
+        return self
 
 
 class ChatMessageRequest(BaseModel):

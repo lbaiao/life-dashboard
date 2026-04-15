@@ -35,6 +35,8 @@ The implementation should prioritize reliability, simple architecture, and futur
 
 3. **Mobile-first behavior, web-first delivery is acceptable.**
    - The MVP may ship first as a web app.
+   - Short-term delivery decision: ship as a PWA.
+   - Mid-term direction if the product is strong enough: move to Capacitor-based packaging before considering fully native clients.
    - Architecture must support later native mobile app(s).
 
 4. **Users remain in control.**
@@ -1376,4 +1378,3 @@ Recommended operating mode:
 4. run and test after each phase
 
 This tends to produce cleaner results than asking for the entire product in one pass.
-

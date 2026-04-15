@@ -1,12 +1,15 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.api.routes import auth, chat, goals, notifications, task_templates, tasks
 from app.core.config import get_settings
-from app.db.session import Base, engine
 from app.services.seed_service import seed_demo_data
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 app = FastAPI(title=settings.app_name)
 app.add_middleware(
     CORSMiddleware,
@@ -19,11 +22,13 @@ app.add_middleware(
 
 @app.on_event("startup")
 def startup() -> None:
-    Base.metadata.create_all(bind=engine)
     from app.db.session import SessionLocal
 
     with SessionLocal() as db:
-        seed_demo_data(db)
+        try:
+            seed_demo_data(db)
+        except (OperationalError, ProgrammingError):
+            logger.warning("database_not_migrated_yet_skip_seed", exc_info=True)
 
 
 @app.get("/health")

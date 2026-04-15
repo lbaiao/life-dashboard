@@ -1,4 +1,5 @@
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
@@ -38,6 +39,26 @@ def validate_recurrence(task_type: TaskType, recurrence_rule: dict | None) -> No
         raise HTTPException(status_code=400, detail="weekly_count recurrence requires times_per_week")
     if rule_type == "specific_days" and not recurrence_rule.get("days"):
         raise HTTPException(status_code=400, detail="specific_days recurrence requires days")
+
+
+def _normalize_reference(value: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9\s]+", " ", value.lower())
+    return " ".join(cleaned.split())
+
+
+def _reference_score(reference: str, candidate: str) -> tuple[int, int]:
+    normalized_ref = _normalize_reference(reference)
+    normalized_candidate = _normalize_reference(candidate)
+    if normalized_ref == normalized_candidate:
+        return (3, len(normalized_candidate))
+    ref_tokens = set(normalized_ref.split())
+    candidate_tokens = set(normalized_candidate.split())
+    overlap = len(ref_tokens & candidate_tokens)
+    if overlap == len(ref_tokens) and overlap > 0:
+        return (2, overlap)
+    if overlap > 0:
+        return (1, overlap)
+    return (0, 0)
 
 
 def create_goal(db: Session, user: User, title: str, description: str | None = None) -> Goal:
@@ -92,7 +113,7 @@ def update_template(db: Session, user: User, template_id: str, updates: dict) ->
     template = db.scalar(select(TaskTemplate).where(TaskTemplate.id == template_id, TaskTemplate.user_id == user.id))
     if not template:
         raise HTTPException(status_code=404, detail="Task template not found")
-    merged_recurrence = updates.get("recurrence_rule_json", template.recurrence_rule_json)
+    merged_recurrence = updates["recurrence_rule_json"] if "recurrence_rule_json" in updates and updates["recurrence_rule_json"] is not None else template.recurrence_rule_json
     validate_recurrence(template.task_type, merged_recurrence)
     for key, value in updates.items():
         if value is not None:
@@ -100,6 +121,16 @@ def update_template(db: Session, user: User, template_id: str, updates: dict) ->
     db.commit()
     db.refresh(template)
     return template
+
+
+def resolve_task_template(db: Session, user: User, reference: str) -> TaskTemplate | None:
+    templates = list(db.scalars(select(TaskTemplate).where(TaskTemplate.user_id == user.id).order_by(TaskTemplate.updated_at.desc())))
+    ranked = sorted(
+        ((template, _reference_score(reference, template.title)) for template in templates),
+        key=lambda item: (item[1][0], item[1][1], item[0].updated_at),
+        reverse=True,
+    )
+    return ranked[0][0] if ranked and ranked[0][1][0] > 0 else None
 
 
 def create_task_instance(
@@ -124,6 +155,44 @@ def create_task_instance(
     db.add(task)
     db.flush()
     db.add(TaskEvent(task_instance_id=task.id, event_type=TaskEventType.created))
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+def resolve_task_instance(db: Session, user: User, reference: str) -> TaskInstance | None:
+    tasks = list(
+        db.scalars(
+            select(TaskInstance)
+            .options(selectinload(TaskInstance.reminders))
+            .where(TaskInstance.user_id == user.id, TaskInstance.status.in_([TaskStatus.pending, TaskStatus.snoozed, TaskStatus.completed, TaskStatus.skipped]))
+            .order_by(TaskInstance.updated_at.desc())
+        )
+    )
+    ranked = sorted(
+        ((task, _reference_score(reference, task.title)) for task in tasks),
+        key=lambda item: (item[1][0], item[1][1], item[0].updated_at),
+        reverse=True,
+    )
+    return ranked[0][0] if ranked and ranked[0][1][0] > 0 else None
+
+
+def reschedule_task_instance_to_tomorrow(db: Session, user: User, task_id: str) -> TaskInstance:
+    task = db.scalar(
+        select(TaskInstance)
+        .options(selectinload(TaskInstance.reminders))
+        .where(TaskInstance.id == task_id, TaskInstance.user_id == user.id)
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    tomorrow_local = datetime.now(UTC).astimezone(ZoneInfo(user.timezone)).date() + timedelta(days=1)
+    scheduled_for = datetime.combine(tomorrow_local, datetime.min.time(), tzinfo=ZoneInfo(user.timezone)).replace(hour=10).astimezone(UTC)
+    cancel_pending_reminders(db, task)
+    task.scheduled_for = scheduled_for
+    task.status = TaskStatus.pending
+    task.snoozed_until = None
+    task.reminders.append(Reminder(task_instance_id=task.id, planned_send_time=scheduled_for))
+    db.add(TaskEvent(task_instance_id=task.id, event_type=TaskEventType.snoozed, metadata_json={"until": scheduled_for.isoformat(), "source": "chat_reschedule"}))
     db.commit()
     db.refresh(task)
     return task

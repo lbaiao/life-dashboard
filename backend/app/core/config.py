@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     seed_demo_user_email: str = "demo@example.com"
     seed_demo_user_password: str = "password123"
 
+    @property
+    def fcm_credentials_present(self) -> bool:
+        values = [self.fcm_project_id, self.fcm_client_email, self.fcm_private_key]
+        return any(values)
+
 
 @lru_cache
 def get_settings() -> Settings:

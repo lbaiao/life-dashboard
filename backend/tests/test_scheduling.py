@@ -1,6 +1,7 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
-from app.models.models import Reminder, TaskInstance, TaskStatus, TaskTemplate, TaskType, User
+from app.models.models import DeviceToken, Reminder, ReminderStatus, TaskInstance, TaskStatus, TaskTemplate, TaskType, User, UserNotificationPreference
+from app.services import notification_service
 from app.services.scheduling_service import generate_tasks_for_user, schedule_retry_if_needed
 from app.services.task_service import validate_recurrence
 
@@ -48,3 +49,61 @@ def test_retry_logic_creates_follow_up_reminder(db):
     retry = schedule_retry_if_needed(db, reminder, 1)
     assert retry is not None
     assert retry.retry_count == 1
+
+
+def test_dispatch_uses_registered_device_tokens(db, monkeypatch):
+    class FakeFCMClient:
+        is_noop = False
+
+        def send_notification(self, token: str, title: str, body: str, data: dict[str, str] | None = None) -> str:
+            assert token == "device-token-1"
+            assert data is not None
+            return "msg-123"
+
+    monkeypatch.setattr(notification_service, "get_fcm_client", lambda: FakeFCMClient())
+
+    user = User(email="notify@example.com", password_hash="x", timezone="Pacific/Auckland")
+    db.add(user)
+    db.flush()
+    db.add(UserNotificationPreference(user_id=user.id, push_enabled=True, retry_enabled=False))
+    db.add(DeviceToken(user_id=user.id, token="device-token-1", active=True))
+    db.flush()
+    task = TaskInstance(user_id=user.id, title="Pay bill", status=TaskStatus.pending)
+    db.add(task)
+    db.flush()
+    reminder = Reminder(task_instance_id=task.id, planned_send_time=datetime.now(UTC))
+    db.add(reminder)
+    db.commit()
+
+    sent = notification_service.dispatch_due_reminders(db)
+
+    db.refresh(reminder)
+    assert sent == 1
+    assert reminder.status == ReminderStatus.sent
+    assert reminder.error_message is None
+
+
+def test_dispatch_records_failure_without_registered_tokens(db, monkeypatch):
+    class FakeFCMClient:
+        is_noop = False
+
+    monkeypatch.setattr(notification_service, "get_fcm_client", lambda: FakeFCMClient())
+
+    user = User(email="notify-fail@example.com", password_hash="x", timezone="Pacific/Auckland")
+    db.add(user)
+    db.flush()
+    db.add(UserNotificationPreference(user_id=user.id, push_enabled=True, retry_enabled=False))
+    db.flush()
+    task = TaskInstance(user_id=user.id, title="Call plumber", status=TaskStatus.pending)
+    db.add(task)
+    db.flush()
+    reminder = Reminder(task_instance_id=task.id, planned_send_time=datetime.now(UTC))
+    db.add(reminder)
+    db.commit()
+
+    sent = notification_service.dispatch_due_reminders(db)
+
+    db.refresh(reminder)
+    assert sent == 0
+    assert reminder.status == ReminderStatus.failed
+    assert "No active FCM device tokens" in reminder.error_message
